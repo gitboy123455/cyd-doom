@@ -1,0 +1,46 @@
+name: Build CYD-DOOM for E32R24P
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Patch Backlight Pin to GPIO 21
+        run: |
+          # Adjust macro name if needed after checking src/
+          grep -rn "27" src/ include/ || true
+          find src/ include/ -type f -exec sed -i 's/27/21/g' {} +
+
+      - name: Set up Python & PlatformIO
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO & Build Firmware
+        run: |
+          pip install platformio esptool
+          pio run
+
+      - name: Install Wine & Build Trimmed WAD
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y wine32 wine64 wget
+          wget -O doom1.wad "https://ibiblio.org"
+          wine tools/GbaWadUtil/GbaWadUtil.exe -in doom1.wad -out doom1_gba.wad
+          python3 tools/wadtrim.py trim doom1_gba.wad doom1_cyd.wad --limit 0x2E8000 --drop-maps E1M6,E1M7,E1M9
+
+      - name: Upload Ready-to-Flash Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: e32r24p-doom-files
+          path: |
+            .pio/build/*/bootloader.bin
+            .pio/build/*/partitions.bin
+            .pio/build/*/firmware.bin
+            doom1_cyd.wad
