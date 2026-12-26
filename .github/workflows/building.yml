@@ -1,4 +1,4 @@
-name: Build CYD-DOOM for E32R24P
+name: Build E32R24P Firmware & WAD
 
 on:
   workflow_dispatch:
@@ -7,40 +7,69 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Patch Backlight Pin to GPIO 21
+      - name: Patch backlight pin 27 -> 21
         run: |
-          # Adjust macro name if needed after checking src/
-          grep -rn "27" src/ include/ || true
-          find src/ include/ -type f -exec sed -i 's/27/21/g' {} +
+          python3 -c '
+          import glob, re
+          for path in glob.glob("src/**/*", recursive=True) + glob.glob("include/**/*", recursive=True) + ["platformio.ini"]:
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      txt = f.read()
+                  new_txt = re.sub(r"((?:BL|BACKLIGHT)[A-Z0-9_]*\s*(?:=|\s)\s*)27\b", r"\g<1>21", txt, flags=re.I)
+                  if new_txt != txt:
+                      print("Patched backlight in:", path)
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(new_txt)
+              except Exception:
+                  pass
+          '
 
-      - name: Set up Python & PlatformIO
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Install PlatformIO & Build Firmware
+      - name: Build and merge firmware
         run: |
           pip install platformio esptool
           pio run
+          if [ -f tools/mkrelease.py ]; then
+            python3 tools/mkrelease.py || true
+          fi
+          mkdir -p out
+          MERGED=$(find dist .pio/build -name "*firmware*.bin" ! -path "*/.pio/build/*/firmware.bin" | head -n 1)
+          if [ -n "$MERGED" ]; then
+            cp "$MERGED" out/e32r24p-doom-0x0.bin
+          else
+            BDIR=$(find .pio/build -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            BOOT0=$(find ~/.platformio/packages -name "boot_app0.bin" | head -n 1)
+            python3 -m esptool --chip esp32 merge_bin \
+              -o out/e32r24p-doom-0x0.bin \
+              --flash_mode dio --flash_freq 40m --flash_size 4MB \
+              0x1000 "$BDIR/bootloader.bin" \
+              0x8000 "$BDIR/partitions.bin" \
+              0xe000 "$BOOT0" \
+              0x10000 "$BDIR/firmware.bin"
+          fi
 
-      - name: Install Wine & Build Trimmed WAD
+      - name: Convert and trim shareware WAD
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y wine32 wine64 wget
-          wget -O doom1.wad "https://ibiblio.org"
+          sudo apt-get install -y wine32 wine64 curl unzip
+          curl -L "https://archive.org" -o doom19.zip
+          unzip -j doom19.zip "*DOOM1.WAD" "*doom1.wad" -d .
+          mv -f DOOM1.WAD doom1.wad 2>/dev/null || true
           wine tools/GbaWadUtil/GbaWadUtil.exe -in doom1.wad -out doom1_gba.wad
-          python3 tools/wadtrim.py trim doom1_gba.wad doom1_cyd.wad --limit 0x2E8000 --drop-maps E1M6,E1M7,E1M9
+          python3 tools/wadtrim.py trim doom1_gba.wad out/doom1_cyd.wad --limit 0x2E8000 --drop-maps E1M6,E1M7,E1M9
 
-      - name: Upload Ready-to-Flash Artifacts
+      - name: Upload 2 flash files
         uses: actions/upload-artifact@v4
         with:
-          name: e32r24p-doom-files
+          name: e32r24p-doom-ready
           path: |
-            .pio/build/*/bootloader.bin
-            .pio/build/*/partitions.bin
-            .pio/build/*/firmware.bin
-            doom1_cyd.wad
+            out/e32r24p-doom-0x0.bin
+            out/doom1_cyd.wad
