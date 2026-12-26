@@ -59,8 +59,9 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y wine32 wine64 curl
-          curl -fL "https://githubusercontent.com" -o doom1.wad
+          sudo apt-get install -y wine32 wine64 git
+          git clone --depth 1 https://github.com/wads_tmp
+          cp wads_tmp/doom1.wad doom1.wad
           echo "f0cefca49926d00903cf57551d901abe  doom1.wad" | md5sum -c -
           WINEDEBUG=-all wine tools/GbaWadUtil/GbaWadUtil.exe -in doom1.wad -out doom1_gba.wad
           python3 tools/wadtrim.py trim doom1_gba.wad out/doom1_cyd.wad --limit 0x2E8000 --drop-maps E1M6,E1M7,E1M9
