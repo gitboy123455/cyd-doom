@@ -60,7 +60,7 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y wine32 wine64 git
-          git clone --depth 1 https://github.com/wads_tmp
+          git clone --depth 1 https://github.com wads_tmp
           cp wads_tmp/doom1.wad doom1.wad
           echo "f0cefca49926d00903cf57551d901abe  doom1.wad" | md5sum -c -
           WINEDEBUG=-all wine tools/GbaWadUtil/GbaWadUtil.exe -in doom1.wad -out doom1_gba.wad
