@@ -143,7 +143,7 @@ static void bbPanelInit(void)
     bbCmd1(0x3A, COLMOD_16BPP);
 #ifdef E32R24P
     digitalWrite(PIN_TFT_CS, LOW);
-    bbCmd(0x20);                  // ST7789: normal display inversion, not 0x21
+    bbCmd(0x21);                  // ST7789: inversion mode required by E32R24P
     digitalWrite(PIN_TFT_CS, HIGH);
 #endif
 
