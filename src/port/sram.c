@@ -32,7 +32,8 @@ void SramInit(void)
         memset(s_shadow, 0, SRAM_SHADOW_SIZE);
 
     memcpy(&g_dispCfg, s_shadow + DISPCFG_SRAM_OFFSET, sizeof(g_dispCfg));
-    if (g_dispCfg.magic != DISPCFG_MAGIC)
+    if (g_dispCfg.magic != DISPCFG_MAGIC ||
+        g_dispCfg.configVersion != DISPCFG_VERSION)
         memset(&g_dispCfg, 0, sizeof(g_dispCfg));
 }
 

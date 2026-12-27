@@ -38,6 +38,10 @@
 // Default landscape orientation; the first-boot setup wizard finds the right
 // value for the actual panel (these clone boards vary) and persists it.
 #define MADCTL_LANDSCAPE (g_dispCfg.magic == DISPCFG_MAGIC ? g_dispCfg.madctl : 0x60)
+#ifdef E32R24P
+#undef MADCTL_LANDSCAPE
+#define MADCTL_LANDSCAPE (g_dispCfg.magic == DISPCFG_MAGIC ? g_dispCfg.madctl : 0x28)
+#endif
 #define COLMOD_16BPP     0x55
 
 static spi_device_handle_t s_spi;
@@ -137,6 +141,11 @@ static void bbPanelInit(void)
 
     bbCmd1(0x36, MADCTL_LANDSCAPE);
     bbCmd1(0x3A, COLMOD_16BPP);
+#ifdef E32R24P
+    digitalWrite(PIN_TFT_CS, LOW);
+    bbCmd(0x20);                  // ST7789: normal display inversion, not 0x21
+    digitalWrite(PIN_TFT_CS, HIGH);
+#endif
 
     digitalWrite(PIN_TFT_CS, LOW);
     bbCmd(0x29);                  // display on
@@ -351,6 +360,15 @@ void DisplayInit(void)
     // Reliable baseline config, bit-banged, with readback verification.
     bbPinSetup();
     bbPanelInit();
+
+#ifdef E32R24P
+    // The ST7789 P3 controller used by E32R24P may not implement the
+    // ILI9341 0x0B readback register.  A failed readback would force the
+    // generic code to 2 MHz, making every frame painfully slow.
+    int chosen = 40;
+    printf("[lcd] E32R24P/ST7789 using %d MHz\n", chosen);
+    busInit(chosen * 1000 * 1000);
+#else
     uint32_t rb = bbReadReg(0x0B, 16);
     printf("[lcd] bit-bang init: MADCTL readback=0x%04x (%s)\n", (unsigned)rb,
            bitsContainByte(rb, 16, MADCTL_LANDSCAPE) ? "ok" : "UNEXPECTED");
@@ -383,6 +401,7 @@ void DisplayInit(void)
     printf("[lcd] using %d MHz\n", chosen);
 
     busInit(chosen * 1000 * 1000);
+#endif
     gpio_set_direction((gpio_num_t)PIN_TFT_DC, GPIO_MODE_OUTPUT);
     dc(1);
 

@@ -1,7 +1,17 @@
-name: Build E32R24P Firmware & WAD
+name: Build E32R24P Firmware and WAD
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
+    paths:
+      - "src/**"
+      - "include/**"
+      - "tools/**"
+      - "platformio.ini"
+      - "partitions.csv"
+      - ".github/workflows/building.yml"
 
 jobs:
   build:
@@ -10,23 +20,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Patch backlight pin 27 -> 21
-        run: |
-          python3 -c '
-          import glob, re
-          for path in glob.glob("src/**/*", recursive=True) + glob.glob("include/**/*", recursive=True) + ["platformio.ini"]:
-              try:
-                  with open(path, "r", encoding="utf-8") as f:
-                      txt = f.read()
-                  new_txt = re.sub(r"((?:BL|BACKLIGHT)[A-Z0-9_]*\s*(?:=|\s)\s*)27\b", r"\g<1>21", txt, flags=re.I)
-                  if new_txt != txt:
-                      print("Patched backlight in:", path)
-                      with open(path, "w", encoding="utf-8") as f:
-                          f.write(new_txt)
-              except Exception:
-                  pass
-          '
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -34,26 +27,19 @@ jobs:
 
       - name: Build and merge firmware
         run: |
-          pip install platformio esptool
-          pio run
-          if [ -f tools/mkrelease.py ]; then
-            python3 tools/mkrelease.py || true
-          fi
+          python -m pip install --upgrade platformio esptool
+          python -m platformio run -e e32r24p
           mkdir -p out
-          MERGED=$(find dist .pio/build -name "*firmware*.bin" ! -path "*/.pio/build/*/firmware.bin" | head -n 1)
-          if [ -n "$MERGED" ]; then
-            cp "$MERGED" out/e32r24p-doom-0x0.bin
-          else
-            BDIR=$(find .pio/build -mindepth 1 -maxdepth 1 -type d | head -n 1)
-            BOOT0=$(find ~/.platformio/packages -name "boot_app0.bin" | head -n 1)
-            python3 -m esptool --chip esp32 merge_bin \
-              -o out/e32r24p-doom-0x0.bin \
-              --flash_mode dio --flash_freq 40m --flash_size 4MB \
-              0x1000 "$BDIR/bootloader.bin" \
-              0x8000 "$BDIR/partitions.bin" \
-              0xe000 "$BOOT0" \
-              0x10000 "$BDIR/firmware.bin"
-          fi
+          BDIR=.pio/build/e32r24p
+          BOOT0=$(find ~/.platformio/packages -name "boot_app0.bin" | head -n 1)
+          test -n "$BOOT0"
+          python -m esptool --chip esp32 merge_bin \
+            -o out/e32r24p-doom-0x0.bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 "$BDIR/bootloader.bin" \
+            0x8000 "$BDIR/partitions.bin" \
+            0xe000 "$BOOT0" \
+            0x10000 "$BDIR/firmware.bin"
 
       - name: Checkout shareware WAD mirror
         uses: actions/checkout@v4
@@ -65,7 +51,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y wine32 wine64
+          sudo apt-get install -y wine wine32:i386 wine64
           cp wads_tmp/doom1.wad doom1.wad
           echo "f0cefca49926d00903cf57551d901abe  doom1.wad" | md5sum -c -
           WINEDEBUG=-all wine tools/GbaWadUtil/GbaWadUtil.exe -in doom1.wad -out doom1_gba.wad

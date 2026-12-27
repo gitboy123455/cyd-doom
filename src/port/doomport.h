@@ -19,6 +19,7 @@ void SramWrite(const unsigned char* src, unsigned int size, unsigned int offset)
 // Lives at the top of the sram shadow, away from the game's save slots.
 typedef struct {
     unsigned int magic;              // DISPCFG_MAGIC when valid
+    unsigned char configVersion;     // increment to invalidate stale clone settings
     unsigned char madctl;            // panel orientation / colour order
     unsigned char touchSwapXY;       // screen-x follows raw-y
     short xRaw0, xRaw319;            // raw touch value at screen x=0 / x=319
@@ -26,6 +27,7 @@ typedef struct {
 } disp_cfg_t;
 
 #define DISPCFG_MAGIC 0xCA1D0042u
+#define DISPCFG_VERSION 2
 #define DISPCFG_SRAM_OFFSET 3072
 
 extern disp_cfg_t g_dispCfg;         // loaded by SramInit; magic==0 if unset

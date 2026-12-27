@@ -5,6 +5,10 @@ with **no PSRAM**, 2.8" 320x240 SPI display, resistive touch. Based on
 [GBADoom](https://github.com/doomhack/GBADoom) (doomhack's Game Boy Advance
 port of PrBoom), with an ESP32 platform layer written for this board.
 
+The build is also configured for the 2.4" **E32R24P** (ST7789P3, 240x320,
+GPIO-matched clone) variant. Hold BOOT while powering on to run the
+display/touch calibration wizard after upgrading from an older firmware.
+
 Runs at ~28 fps. The WAD lives memory-mapped in flash, saves persist across
 power-off, and a first-boot wizard calibrates the display and touch panel.
 
@@ -48,6 +52,13 @@ python tools/flashwad.py              # flash the game data (doom1_cyd.wad)
 Both options default to COM5; pass `--port COMx` (or edit `platformio.ini`)
 if your board enumerates differently. The firmware and the WAD are
 independent - you only need to re-flash the WAD if it changes.
+
+### GitHub Actions
+
+The **Build E32R24P Firmware and WAD** workflow runs on pushes to `master`
+and can also be started manually from the Actions tab. It produces a merged
+4 MB firmware image and the trimmed `doom1_cyd.wad` as one
+`e32r24p-doom-ready` artifact.
 
 Maintainers: `python tools/mkrelease.py` packages `dist/` for a release.
 

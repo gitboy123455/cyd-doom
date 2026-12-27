@@ -100,6 +100,9 @@ void SetupRunIfNeeded(void)
 
     // Step 1: orientation + colour order
     int idx = 0;
+#ifdef E32R24P
+    idx = 5; // 0x28: MV, RGB, the ST7789/E32R24P landscape default
+#endif
     // start from the stored value if there is one
     if (g_dispCfg.magic == DISPCFG_MAGIC) {
         for (int i = 0; i < 8; i++)
@@ -115,6 +118,7 @@ void SetupRunIfNeeded(void)
         idx = (idx + 1) % 8;
     }
     g_dispCfg.madctl = kMadctl[idx];
+    g_dispCfg.configVersion = DISPCFG_VERSION;
     printf("[setup] orientation accepted: MADCTL=0x%02x\n", g_dispCfg.madctl);
 
     // Step 2: touch calibration - tap 4 crosshairs
